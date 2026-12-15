@@ -5,8 +5,8 @@ Uma app pequena que reproduz o **Policy Editor do Permit.io** com o teu modelo:
 | Permit.io        | Aqui            | Endpoint                         |
 |------------------|-----------------|----------------------------------|
 | Role (coluna)    | **Grupo**       | `/api/v1/grupos`                 |
-| Resource (linha) | **Recurso**     | `/api/v1/recursos` (paginado)    |
-| Action           | **Permissão**   | `/api/v1/permissoes` (paginado)  |
+| Resource (linha) | **Recurso**     | `/api/v1/recursos`               |
+| Action           | **Permissão**   | `/api/v1/permissoes`             |
 | Visto na grelha  | **Política**    | `/api/v1/politicas`              |
 
 ## Correr

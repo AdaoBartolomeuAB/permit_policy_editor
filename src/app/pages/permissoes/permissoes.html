@@ -1,0 +1,53 @@
+<div class="toolbar">
+  <h2>Permissões</h2>
+  <span class="muted small">São as <em>ações</em> (create, read, aprovar…) que associas aos recursos.</span>
+  <span class="spacer"></span>
+  <button class="btn-primary" (click)="novo()">Nova permissão +</button>
+</div>
+
+@if (formAberto()) {
+  <form class="painel-form" (ngSubmit)="guardar()">
+    <h3>{{ emEdicao() ? 'Editar permissão' : 'Nova permissão' }}</h3>
+    <label>
+      Nome *
+      <input name="nome" [(ngModel)]="form.nome" (ngModelChange)="sugerirReferencia()" required autofocus />
+    </label>
+    <label>
+      Referência *
+      <input name="referencia" [(ngModel)]="form.referencia" required />
+    </label>
+    <label>
+      Descrição
+      <input name="descricao" [(ngModel)]="form.descricao" />
+    </label>
+    <div class="acoes-form">
+      <button type="button" class="btn-secondary" (click)="formAberto.set(false)">Cancelar</button>
+      <button type="submit" class="btn-primary" [disabled]="!form.nome.trim() || !form.referencia.trim()">Guardar</button>
+    </div>
+  </form>
+}
+
+@if (carregando()) {
+  <div class="estado">A carregar…</div>
+} @else {
+  <table class="lista">
+    <thead>
+      <tr><th>Nome</th><th>Referência</th><th>Descrição</th><th></th></tr>
+    </thead>
+    <tbody>
+      @for (p of permissoes(); track p.id) {
+        <tr>
+          <td><span class="chip chip-acao">{{ p.nome }}</span></td>
+          <td><code>{{ p.referencia }}</code></td>
+          <td class="muted">{{ p.descricao || '—' }}</td>
+          <td class="acoes-linha">
+            <button class="btn-ghost btn-sm" (click)="editar(p)">Editar</button>
+            <button class="btn-ghost btn-sm perigo" (click)="eliminar(p)">Eliminar</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="4" class="estado">Sem permissões.</td></tr>
+      }
+    </tbody>
+  </table>
+}

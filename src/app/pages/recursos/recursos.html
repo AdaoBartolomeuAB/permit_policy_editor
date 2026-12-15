@@ -1,0 +1,81 @@
+<div class="toolbar">
+  <h2>Recursos</h2>
+  <span class="muted small">Cada recurso define as ações (permissões) que aparecem como linhas no editor.</span>
+  <span class="spacer"></span>
+  <button class="btn-primary" (click)="novo()">Novo recurso +</button>
+</div>
+
+@if (formAberto()) {
+  <form class="painel-form" (ngSubmit)="guardar()">
+    <h3>{{ emEdicao() ? 'Editar recurso' : 'Novo recurso' }}</h3>
+    <div class="grelha-form">
+      <label>
+        Nome *
+        <input name="nome" [(ngModel)]="form.nome" (ngModelChange)="sugerirCampos()" required autofocus />
+      </label>
+      <label>
+        Referência *
+        <input name="referencia" [(ngModel)]="form.referencia" required />
+      </label>
+      <label>
+        URI *
+        <input name="uri" [(ngModel)]="form.uri" required />
+      </label>
+      <label>
+        Descrição
+        <input name="descricao" [(ngModel)]="form.descricao" />
+      </label>
+    </div>
+
+    <fieldset>
+      <legend>Ações * <span class="muted small">(pelo menos uma)</span></legend>
+      <div class="lista-checks">
+        @for (p of permissoes(); track p.id) {
+          <label class="check">
+            <input type="checkbox" [checked]="selecionadas().has(p.id)" (change)="alternarPermissao(p.id)" />
+            {{ p.nome }}
+          </label>
+        } @empty {
+          <span class="muted">Ainda não há permissões. Cria-as no separador Permissões.</span>
+        }
+      </div>
+    </fieldset>
+
+    <div class="acoes-form">
+      <button type="button" class="btn-secondary" (click)="formAberto.set(false)">Cancelar</button>
+      <button type="submit" class="btn-primary" [disabled]="!valido()">Guardar</button>
+    </div>
+  </form>
+}
+
+@if (carregando()) {
+  <div class="estado">A carregar…</div>
+} @else {
+  <table class="lista">
+    <thead>
+      <tr><th>Nome</th><th>URI</th><th>Ações</th><th></th></tr>
+    </thead>
+    <tbody>
+      @for (r of recursos(); track r.id) {
+        <tr>
+          <td>
+            <strong>{{ r.nome }}</strong>
+            <div class="muted small"><code>{{ r.referencia }}</code></div>
+          </td>
+          <td><code>{{ r.uri }}</code></td>
+          <td>
+            @for (p of r.permissoes; track p.id) {
+              <span class="chip chip-acao">{{ p.nome }}</span>
+            }
+          </td>
+          <td class="acoes-linha">
+            <button class="btn-ghost btn-sm" (click)="editar(r)">Editar</button>
+            <button class="btn-ghost btn-sm perigo" (click)="eliminar(r)">Eliminar</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="4" class="estado">Sem recursos.</td></tr>
+      }
+    </tbody>
+  </table>
+}

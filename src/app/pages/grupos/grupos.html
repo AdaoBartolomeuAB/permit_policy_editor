@@ -1,0 +1,87 @@
+<div class="toolbar">
+  <h2>Grupos</h2>
+  <span class="muted small">Correspondem aos <em>roles</em> (colunas do editor).</span>
+  <span class="spacer"></span>
+  <button class="btn-primary" (click)="novo()">Novo grupo +</button>
+</div>
+
+@if (formAberto()) {
+  <form class="painel-form" (ngSubmit)="guardar()">
+    <h3>{{ emEdicao() ? 'Editar grupo' : 'Novo grupo' }}</h3>
+    <div class="grelha-form">
+      <label>
+        Nome *
+        <input name="nome" [(ngModel)]="form.nome" required autofocus />
+      </label>
+      <label>
+        Descrição
+        <input name="descricao" [(ngModel)]="form.descricao" />
+      </label>
+    </div>
+
+    <fieldset>
+      <legend>
+        Permissões
+        <span class="muted small">({{ selecionadas().size }} de {{ permissoes().length }})</span>
+      </legend>
+      @if (permissoes().length) {
+        <label class="check selecionar-todas">
+          <input
+            type="checkbox"
+            [checked]="todasSelecionadas()"
+            [indeterminate]="selecionadas().size > 0 && !todasSelecionadas()"
+            (change)="alternarTodas()"
+          />
+          Selecionar todas
+        </label>
+      }
+      <div class="lista-checks">
+        @for (p of permissoes(); track p.id) {
+          <label class="check" [title]="p.descricao ?? ''">
+            <input type="checkbox" [checked]="selecionadas().has(p.id)" (change)="alternarPermissao(p.id)" />
+            {{ p.nome }}
+          </label>
+        } @empty {
+          <span class="muted">Ainda não há permissões. Cria-as no separador Permissões.</span>
+        }
+      </div>
+    </fieldset>
+
+    <div class="acoes-form">
+      <button type="button" class="btn-secondary" (click)="formAberto.set(false)">Cancelar</button>
+      <button type="submit" class="btn-primary" [disabled]="!form.nome.trim()">Guardar</button>
+    </div>
+  </form>
+}
+
+@if (carregando()) {
+  <div class="estado">A carregar…</div>
+} @else {
+  <table class="lista">
+    <thead>
+      <tr><th>Nome</th><th>Descrição</th><th>Permissões</th><th>Criado em</th><th></th></tr>
+    </thead>
+    <tbody>
+      @for (g of grupos(); track g.id) {
+        <tr>
+          <td><span class="chip">{{ g.nome }}</span></td>
+          <td class="muted">{{ g.descricao || '—' }}</td>
+          <td>
+            @for (p of g.permissoes ?? []; track p.id) {
+              <span class="chip chip-acao">{{ p.nome }}</span>
+            } @empty {
+              <span class="muted">—</span>
+            }
+          </td>
+          <td class="muted small">{{ g.dataCriacao ? (g.dataCriacao | slice: 0 : 10) : '—' }}</td>
+          <td class="acoes-linha">
+            <button class="btn-ghost btn-sm" (click)="editar(g)">Editar</button>
+            <button class="btn-ghost btn-sm perigo" (click)="eliminar(g)">Eliminar</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5" class="estado">Sem grupos.</td></tr>
+      }
+    </tbody>
+  </table>
+}

@@ -1,0 +1,146 @@
+<div class="toolbar">
+  <div class="search">
+    <input type="search" placeholder="Filtrar políticas" [ngModel]="filtro()" (ngModelChange)="filtro.set($event)" />
+    <span class="search-icon">⌕</span>
+  </div>
+
+  @if (ultimaAtualizacao(); as data) {
+    <span class="muted small">Atualizado às {{ data.toLocaleTimeString() }}</span>
+  }
+  <button class="btn-icon" title="Recarregar" (click)="carregar()" [disabled]="carregando()">↻</button>
+
+  <span class="spacer"></span>
+
+  <button class="btn-ghost" (click)="expandirTodos(true)">Expandir</button>
+  <button class="btn-ghost" (click)="expandirTodos(false)">Recolher</button>
+
+  @if (totalAlteracoes() > 0) {
+    <span class="badge-alteracoes">{{ totalAlteracoes() }} alteração(ões) por guardar</span>
+    <button class="btn-secondary" (click)="descartar()" [disabled]="aGuardar()">Descartar</button>
+  }
+  <button class="btn-primary" (click)="guardar()" [disabled]="totalAlteracoes() === 0 || aGuardar()">
+    {{ aGuardar() ? 'A guardar…' : 'Guardar alterações' }}
+  </button>
+</div>
+
+@if (carregando()) {
+  <div class="estado">A carregar…</div>
+} @else if (erroCarregamento()) {
+  <div class="estado erro">
+    {{ erroCarregamento() }}
+    <button class="btn-secondary" (click)="carregar()">Tentar novamente</button>
+  </div>
+} @else {
+  <div class="matriz-wrapper" (scroll)="fecharMenu()">
+    <table class="matriz">
+      <thead>
+        <tr>
+          <th class="col-recurso"></th>
+          @for (g of grupos(); track g.id) {
+            <th class="col-grupo">
+              <span class="chip" [title]="g.descricao ?? ''">{{ g.nome }}</span>
+            </th>
+          }
+          <th class="col-add">
+            @if (novoGrupoAberto()) {
+              <form class="novo-grupo" (ngSubmit)="criarGrupo()">
+                <input name="nome" placeholder="Nome do grupo" [(ngModel)]="novoGrupoNome" autofocus />
+                <button class="btn-primary btn-sm" type="submit">OK</button>
+                <button class="btn-ghost btn-sm" type="button" (click)="novoGrupoAberto.set(false)">✕</button>
+              </form>
+            } @else {
+              <button class="btn-icon" title="Novo grupo" (click)="novoGrupoAberto.set(true)">+</button>
+            }
+          </th>
+        </tr>
+      </thead>
+
+      <tbody>
+        @for (r of recursosFiltrados(); track r.id) {
+          <tr class="linha-recurso">
+            <td class="col-recurso" [class.menu-ativo]="menu()?.recurso?.id === r.id">
+              <button class="toggle" (click)="alternarExpansao(r)" [class.fechado]="fechados().has(r.id)">⌄</button>
+              <button class="nome-recurso" (click)="abrirMenu(r, $event)" title="Opções do recurso">{{ r.nome }}</button>
+              <span class="muted small">{{ r.uri }}</span>
+            </td>
+            @for (g of grupos(); track g.id) {
+              <td class="celula">
+                <input
+                  type="checkbox"
+                  [checked]="estadoRecurso(g, r) === 'todas'"
+                  [indeterminate]="estadoRecurso(g, r) === 'algumas'"
+                  [disabled]="!r.permissoes.length"
+                  (change)="alternarRecurso(g, r)"
+                  [attr.aria-label]="g.nome + ' — todas as ações de ' + r.nome"
+                />
+              </td>
+            }
+            <td></td>
+          </tr>
+
+          @if (!fechados().has(r.id)) {
+            @for (p of r.permissoes; track p.id) {
+              <tr class="linha-acao">
+                <td class="col-recurso acao" [title]="p.descricao ?? ''">{{ p.nome }}</td>
+                @for (g of grupos(); track g.id) {
+                  <td class="celula" [class.alterada]="alterada(g, r, p.id)">
+                    <input
+                      type="checkbox"
+                      [checked]="marcada(g, r, p.id)"
+                      (change)="alternar(g, r, p.id)"
+                      [attr.aria-label]="g.nome + ' — ' + r.nome + ':' + p.nome"
+                    />
+                  </td>
+                }
+                <td></td>
+              </tr>
+            } @empty {
+              <tr class="linha-acao">
+                <td class="col-recurso acao muted" [attr.colspan]="grupos().length + 2">
+                  Este recurso não tem ações. <a routerLink="/recursos">Adicionar ações</a>
+                </td>
+              </tr>
+            }
+          }
+        } @empty {
+          <tr>
+            <td class="estado" [attr.colspan]="grupos().length + 2">
+              @if (filtro()) { Nenhum resultado para "{{ filtro() }}". } @else { Ainda não há recursos. }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="rodape-matriz">
+    <a class="btn-ghost" routerLink="/recursos">+ Novo recurso</a>
+  </div>
+}
+
+@if (menu(); as m) {
+  <div class="menu-recurso" role="menu" [style.left.px]="m.x" [style.top.px]="m.y" (click)="$event.stopPropagation()">
+    <div class="menu-titulo"><span>{{ m.recurso.nome }}</span></div>
+
+    <button role="menuitem" (click)="limparPermissoes(m.recurso)">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+      Limpar permissões
+    </button>
+    <button role="menuitem" (click)="permitirTudo(m.recurso)">
+      <svg viewBox="0 0 24 24">
+        <path d="M3 7v13a1 1 0 0 0 1 1h13" fill="none" stroke="currentColor" stroke-width="2" />
+        <rect x="7" y="3" width="14" height="14" rx="2" fill="currentColor" />
+        <path d="m10 10 2.5 2.5L18 7" fill="none" stroke="#fff" stroke-width="2" />
+      </svg>
+      Permitir tudo
+    </button>
+    <button role="menuitem" (click)="editarRecurso(m.recurso)">
+      <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor" /></svg>
+      Editar recurso
+    </button>
+    <button role="menuitem" class="perigo" (click)="eliminarRecurso(m.recurso)">
+      <svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" fill="currentColor" /></svg>
+      Eliminar recurso
+    </button>
+  </div>
+}

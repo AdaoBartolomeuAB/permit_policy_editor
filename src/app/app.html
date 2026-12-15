@@ -1,0 +1,27 @@
+<header class="topo">
+  <div class="breadcrumb">
+    <strong>Gestão de acessos</strong>
+    <span class="sep">/</span>
+    <span>Políticas</span>
+    @if (mock) {
+      <span class="badge-mock" title="A usar dados em memória (environment.mock.ts)">MOCK</span>
+    }
+  </div>
+
+  <nav class="tabs">
+    <a routerLink="/policy-editor" routerLinkActive="ativo">☷ Policy Editor</a>
+    <a routerLink="/recursos" routerLinkActive="ativo">▤ Recursos</a>
+    <a routerLink="/grupos" routerLinkActive="ativo">◉ Grupos</a>
+    <a routerLink="/permissoes" routerLinkActive="ativo">✓ Permissões</a>
+  </nav>
+</header>
+
+<main class="conteudo">
+  <router-outlet />
+</main>
+
+<div class="toasts">
+  @for (n of notif.itens(); track n.id) {
+    <div class="toast" [class.erro]="n.tipo === 'erro'" (click)="notif.fechar(n.id)">{{ n.texto }}</div>
+  }
+</div>

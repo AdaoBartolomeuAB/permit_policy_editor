@@ -5,8 +5,8 @@ Uma app pequena que reproduz o **Policy Editor do Permit.io** com o teu modelo:
 | Permit.io        | Aqui            | Endpoint                         |
 |------------------|-----------------|----------------------------------|
 | Role (coluna)    | **Grupo**       | `/api/v1/grupos`                 |
-| Resource (linha) | **Recurso**     | `/api/v1/recursos/todos`         |
-| Action           | **Permissão**   | `/api/v1/permissoes/todas`       |
+| Resource (linha) | **Recurso**     | `/api/v1/recursos` (paginado)    |
+| Action           | **Permissão**   | `/api/v1/permissoes` (paginado)  |
 | Visto na grelha  | **Política**    | `/api/v1/politicas`              |
 
 ## Correr
@@ -54,7 +54,7 @@ src/environments/              # environment.ts (API real) e environment.mock.ts
 
 ## Notas
 
-- **Paginação**: `/grupos` e `/politicas` são chamados com `?page=0&size=100` e o serviço segue
+- **Paginação**: todas as listagens (`/grupos`, `/recursos`, `/permissoes`, `/politicas`) são chamadas com `?page=0&size=100` e o serviço segue
   `paginator.temProximo`. Se o teu `KeysetPageable` usar outros nomes de parâmetros, ajusta-os em
   `api.service.ts` (`listarTodasAsPaginas`).
 - **Autenticação**: se a API exigir JWT, adiciona um interceptor em `app.config.ts` que envie o header `Authorization`.

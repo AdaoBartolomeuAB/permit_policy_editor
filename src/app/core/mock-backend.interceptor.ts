@@ -113,7 +113,6 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
 
     // Permissões
     case 'GET permissoes/:id':
-      if (id === 'todas') return ok(permissoes);
       return ok(permissoes.find((p) => p.id === id));
     case 'GET permissoes':
       return paginar(req, permissoes);
@@ -137,8 +136,9 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
     }
 
     // Recursos
+    case 'GET recursos':
+      return paginar(req, recursos);
     case 'GET recursos/:id':
-      if (id === 'todos') return ok(recursos);
       return ok(recursos.find((r) => r.id === id));
     case 'POST recursos': {
       recursos.push({

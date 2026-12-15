@@ -35,9 +35,7 @@ export class ApiService {
 
   // ---------- Permissões (ações) ----------
   listarPermissoes(): Observable<Permissao[]> {
-    return this.http
-      .get<DetalheDoRetorno<Permissao[]>>(`${this.base}/permissoes/todas`)
-      .pipe(map((r) => r.data ?? []));
+    return this.listarTodasAsPaginas<Permissao>(`${this.base}/permissoes`);
   }
   registarPermissao(dto: PermissaoRegistoDTO) {
     return this.http.post<DetalheDoRetorno<PermissaoRegistoDTO>>(`${this.base}/permissoes`, dto);
@@ -51,9 +49,7 @@ export class ApiService {
 
   // ---------- Recursos ----------
   listarRecursos(): Observable<Recurso[]> {
-    return this.http
-      .get<DetalheDoRetorno<Recurso[]>>(`${this.base}/recursos/todos`)
-      .pipe(map((r) => r.data ?? []));
+    return this.listarTodasAsPaginas<Recurso>(`${this.base}/recursos`);
   }
   registarRecurso(dto: RecursoRegistoDTO) {
     return this.http.post<DetalheDoRetorno<RecursoRegistoDTO>>(`${this.base}/recursos`, dto);

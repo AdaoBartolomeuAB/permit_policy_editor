@@ -1,12 +1,17 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, map, of, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { Grupo, Politica, PoliticaRegistoDTO, Recurso, chaveCelula } from '../../core/models';
+import { Grupo, MatrizPolitica, PoliticaRegistoDTO, Recurso, chaveCelula } from '../../core/models';
 import { NotificacaoService } from '../../core/notificacao.service';
 
 type EstadoLinha = 'todas' | 'algumas' | 'nenhuma';
+
+const paraCelula = (k: string): PoliticaRegistoDTO => {
+  const [grupoId, recursoId, permissaoId] = k.split('|');
+  return { grupoId, recursoId, permissaoId };
+};
 
 @Component({
   selector: 'app-policy-editor',
@@ -28,8 +33,8 @@ export class PolicyEditor {
   readonly grupos = signal<Grupo[]>([]);
   readonly recursos = signal<Recurso[]>([]);
 
-  /** Estado vindo da API: chave da célula -> id da política. */
-  private readonly originais = signal(new Map<string, string>());
+  /** Estado vindo da API (chaves grupo|recurso|permissão). */
+  private readonly originais = signal(new Set<string>());
   /** Estado de trabalho (o que está marcado no ecrã). */
   readonly marcadas = signal(new Set<string>());
 
@@ -54,17 +59,13 @@ export class PolicyEditor {
 
   readonly aAdicionar = computed<PoliticaRegistoDTO[]>(() => {
     const orig = this.originais();
-    return [...this.marcadas()]
-      .filter((k) => !orig.has(k))
-      .map((k) => {
-        const [grupoId, recursoId, permissaoId] = k.split('|');
-        return { grupoId, recursoId, permissaoId };
-      });
+    return [...this.marcadas()].filter((k) => !orig.has(k)).map(paraCelula);
   });
 
-  readonly aRemover = computed<string[]>(() => {
+  /** Células desmarcadas (grupo|recurso|permissão); os ids das políticas só se resolvem ao guardar. */
+  readonly aRemover = computed<PoliticaRegistoDTO[]>(() => {
     const marc = this.marcadas();
-    return [...this.originais()].filter(([k]) => !marc.has(k)).map(([, id]) => id);
+    return [...this.originais()].filter((k) => !marc.has(k)).map(paraCelula);
   });
 
   readonly totalAlteracoes = computed(() => this.aAdicionar().length + this.aRemover().length);
@@ -73,38 +74,52 @@ export class PolicyEditor {
     this.carregar();
   }
 
+  /** Carrega a grelha inteira com uma só chamada: GET /politicas/matriz. */
   carregar() {
     this.carregando.set(true);
     this.erroCarregamento.set(null);
-    forkJoin({
-      grupos: this.api.listarGrupos(),
-      recursos: this.api.listarRecursos(),
-      politicas: this.api.listarPoliticas(),
-    }).subscribe({
-      next: ({ grupos, recursos, politicas }) => {
-        this.grupos.set([...grupos].sort((a, b) => a.nome.localeCompare(b.nome)));
-        this.recursos.set(
-          [...recursos]
-            .sort((a, b) => a.nome.localeCompare(b.nome))
-            .map((r) => ({ ...r, permissoes: [...(r.permissoes ?? [])].sort((a, b) => a.nome.localeCompare(b.nome)) })),
-        );
-        this.aplicarPoliticas(politicas);
-        this.ultimaAtualizacao.set(new Date());
+    this.api.obterMatriz().subscribe({
+      next: (m) => {
+        this.aplicarMatriz(m);
         this.carregando.set(false);
       },
       error: (e) => {
         this.carregando.set(false);
-        this.erroCarregamento.set('Não foi possível carregar os dados da API.');
+        this.erroCarregamento.set('Não foi possível carregar a matriz de políticas.');
         this.notif.erro(e, 'Erro ao carregar políticas');
       },
     });
   }
 
-  private aplicarPoliticas(politicas: Politica[]) {
-    const mapa = new Map<string, string>();
-    politicas.forEach((p) => mapa.set(chaveCelula(p.grupo.id, p.recurso.id, p.permissao.id), p.id));
-    this.originais.set(mapa);
-    this.marcadas.set(new Set(mapa.keys()));
+  private aplicarMatriz(m: MatrizPolitica) {
+    const porNome = <T extends { nome: string }>(a: T, b: T) => a.nome.localeCompare(b.nome);
+
+    this.grupos.set([...m.grupos].sort(porNome));
+
+    // Converte para o formato que a grelha já usa (Recurso com permissoes)
+    this.recursos.set(
+      m.recursos
+        .map((r) => ({
+          id: r.id,
+          nome: r.nome,
+          uri: r.uri ?? '',
+          referencia: '',
+          permissoes: r.acoes
+            .map((a) => ({ id: a.permissaoId, nome: a.nome, referencia: '' }))
+            .sort(porNome),
+        }))
+        .sort(porNome),
+    );
+
+    const chaves = new Set<string>();
+    m.recursos.forEach((r) =>
+      r.acoes.forEach((a) =>
+        a.gruposIds.forEach((g) => chaves.add(chaveCelula(g, r.id, a.permissaoId))),
+      ),
+    );
+    this.originais.set(chaves);
+    this.marcadas.set(new Set(chaves));
+    this.ultimaAtualizacao.set(new Date());
   }
 
   // ---------- Células ----------
@@ -207,20 +222,25 @@ export class PolicyEditor {
 
   editarRecurso(r: Recurso) {
     this.fecharMenu();
-    if (this.totalAlteracoes() > 0 && !confirm('Tens alterações por guardar que vais perder. Continuar?')) return;
+    if (
+      this.totalAlteracoes() > 0 &&
+      !confirm('Tens alterações por guardar que vais perder. Continuar?')
+    )
+      return;
     this.router.navigate(['/recursos'], { queryParams: { editar: r.id } });
   }
 
   eliminarRecurso(r: Recurso) {
     this.fecharMenu();
-    if (!confirm(`Eliminar o recurso "${r.nome}"? As políticas associadas deixam de existir.`)) return;
+    if (!confirm(`Eliminar o recurso "${r.nome}"? As políticas associadas deixam de existir.`))
+      return;
     this.api.eliminarRecurso(r.id).subscribe({
       next: () => {
         this.notif.sucesso(`Recurso "${r.nome}" eliminado`);
         // Remove localmente, mantendo as outras alterações pendentes
         const doRecurso = (k: string) => k.split('|')[1] === r.id;
         this.recursos.update((l) => l.filter((x) => x.id !== r.id));
-        this.originais.update((m) => new Map([...m].filter(([k]) => !doRecurso(k))));
+        this.originais.update((s) => new Set([...s].filter((k) => !doRecurso(k))));
         this.marcadas.update((s) => new Set([...s].filter((k) => !doRecurso(k))));
       },
       error: (e) => this.notif.erro(e, 'Erro ao eliminar recurso'),
@@ -229,7 +249,7 @@ export class PolicyEditor {
 
   // ---------- Guardar / descartar ----------
   descartar() {
-    this.marcadas.set(new Set(this.originais().keys()));
+    this.marcadas.set(new Set(this.originais()));
   }
 
   guardar() {
@@ -237,31 +257,38 @@ export class PolicyEditor {
     const remover = this.aRemover();
     if (!adicionar.length && !remover.length) return;
 
+    // A matriz não traz os ids das políticas e o DELETE /politicas pede ids:
+    // só quando há remoções vamos buscar a lista para traduzir grupo|recurso|permissão -> id.
+    const chavesRemover = new Set(
+      remover.map((c) => chaveCelula(c.grupoId, c.recursoId, c.permissaoId)),
+    );
+    const remover$ = remover.length
+      ? this.api.listarPoliticas().pipe(
+          map((pols) =>
+            pols
+              .filter((p) =>
+                chavesRemover.has(chaveCelula(p.grupo.id, p.recurso.id, p.permissao.id)),
+              )
+              .map((p) => p.id),
+          ),
+          switchMap((ids) => (ids.length ? this.api.eliminarPoliticas(ids) : of(null))),
+        )
+      : of(null);
+
     this.aGuardar.set(true);
-    forkJoin([
-      adicionar.length ? this.api.registarPoliticas(adicionar) : of(null),
-      remover.length ? this.api.eliminarPoliticas(remover) : of(null),
-    ]).subscribe({
-      next: () => {
-        this.notif.sucesso(`${adicionar.length} adicionada(s), ${remover.length} removida(s)`);
-        // Recarrega as políticas para obter os ids das novas
-        this.api.listarPoliticas().subscribe({
-          next: (p) => {
-            this.aplicarPoliticas(p);
-            this.ultimaAtualizacao.set(new Date());
-            this.aGuardar.set(false);
-          },
-          error: (e) => {
-            this.aGuardar.set(false);
-            this.notif.erro(e, 'Erro ao recarregar políticas');
-          },
-        });
-      },
-      error: (e) => {
-        this.aGuardar.set(false);
-        this.notif.erro(e, 'Erro ao guardar políticas');
-      },
-    });
+    forkJoin([adicionar.length ? this.api.registarPoliticas(adicionar) : of(null), remover$])
+      .pipe(switchMap(() => this.api.obterMatriz()))
+      .subscribe({
+        next: (m) => {
+          this.notif.sucesso(`${adicionar.length} adicionada(s), ${remover.length} removida(s)`);
+          this.aplicarMatriz(m);
+          this.aGuardar.set(false);
+        },
+        error: (e) => {
+          this.aGuardar.set(false);
+          this.notif.erro(e, 'Erro ao guardar políticas');
+        },
+      });
   }
 
   // ---------- Novo grupo (coluna "+") ----------
@@ -273,7 +300,9 @@ export class PolicyEditor {
         this.notif.sucesso(`Grupo "${nome}" criado`);
         this.novoGrupoNome = '';
         this.novoGrupoAberto.set(false);
-        this.api.listarGrupos().subscribe((g) => this.grupos.set([...g].sort((a, b) => a.nome.localeCompare(b.nome))));
+        this.api
+          .listarGrupos()
+          .subscribe((g) => this.grupos.set([...g].sort((a, b) => a.nome.localeCompare(b.nome))));
       },
       error: (e) => this.notif.erro(e, 'Erro ao criar grupo'),
     });

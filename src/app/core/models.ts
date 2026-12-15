@@ -79,6 +79,26 @@ export interface RecursoRegistoDTO {
   permissoesIds: string[];
 }
 
+/** Resposta de GET /api/v1/politicas/matriz (já no formato da grelha). */
+export interface MatrizPolitica {
+  grupos: { id: string; nome: string }[];
+  recursos: RecursoMatriz[];
+}
+
+export interface RecursoMatriz {
+  id: string;
+  nome: string;
+  uri?: string;
+  acoes: AcaoMatriz[];
+}
+
+/** Uma linha de ação: os grupos que a têm são os vistos dessa linha. */
+export interface AcaoMatriz {
+  permissaoId: string;
+  nome: string;
+  gruposIds: string[];
+}
+
 /** Chave única de uma célula da matriz: grupo + recurso + permissão. */
 export const chaveCelula = (grupoId: string, recursoId: string, permissaoId: string) =>
   `${grupoId}|${recursoId}|${permissaoId}`;

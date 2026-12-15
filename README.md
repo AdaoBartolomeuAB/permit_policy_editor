@@ -26,9 +26,12 @@ Abre http://localhost:4200.
 ## Funcionalidades
 
 - **Policy Editor**: grelha com os grupos nas colunas e os recursos e as suas ações nas linhas.
+  Carrega tudo numa só chamada: `GET /api/v1/politicas/matriz`.
   - O visto no recurso tem três estados (todas, algumas ou nenhuma das ações) e marca ou desmarca todas as ações de uma vez.
   - As alterações ficam pendentes, destacadas a amarelo, até carregares em **Guardar alterações**.
     Ao guardar, a app envia um `POST /politicas` com as novas e um `DELETE /politicas` (body = ids) com as removidas.
+    Como a matriz não traz os ids das políticas, quando há remoções a app vai buscá-los a `GET /politicas`;
+    no fim volta a pedir a matriz.
   - Inclui filtro, expandir/recolher e um botão **+** para criar grupos diretamente na grelha.
   - Ao clicar no nome de um recurso abre-se um menu com: **Limpar permissões** e **Permitir tudo**
     (em todos os grupos, ficando como alterações pendentes), **Editar recurso** (abre o formulário no

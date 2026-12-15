@@ -20,7 +20,10 @@ export class NotificacaoService {
   erro(e: unknown, fallback = 'Ocorreu um erro') {
     let texto = fallback;
     if (e instanceof HttpErrorResponse) {
-      texto = e.error?.retorno?.mensagem ?? e.error?.data?.details ?? (e.status === 0 ? 'Não foi possível contactar a API' : `${fallback} (${e.status})`);
+      texto =
+        e.error?.retorno?.mensagem ??
+        e.error?.data?.details ??
+        (e.status === 0 ? 'Não foi possível contactar a API' : `${fallback} (${e.status})`);
     }
     this.mostrar('erro', texto);
   }

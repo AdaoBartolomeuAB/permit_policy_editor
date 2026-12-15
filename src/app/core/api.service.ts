@@ -6,6 +6,7 @@ import {
   DetalheDoRetorno,
   Grupo,
   GrupoRegistoDTO,
+  MatrizPolitica,
   Permissao,
   PermissaoRegistoDTO,
   Politica,
@@ -41,7 +42,10 @@ export class ApiService {
     return this.http.post<DetalheDoRetorno<PermissaoRegistoDTO>>(`${this.base}/permissoes`, dto);
   }
   atualizarPermissao(id: string, dto: PermissaoRegistoDTO) {
-    return this.http.put<DetalheDoRetorno<PermissaoRegistoDTO>>(`${this.base}/permissoes/${id}`, dto);
+    return this.http.put<DetalheDoRetorno<PermissaoRegistoDTO>>(
+      `${this.base}/permissoes/${id}`,
+      dto,
+    );
   }
   eliminarPermissao(id: string) {
     return this.http.delete<DetalheDoRetorno<unknown>>(`${this.base}/permissoes/${id}`);
@@ -62,6 +66,18 @@ export class ApiService {
   }
 
   // ---------- Políticas ----------
+  /** Grelha completa numa só chamada: grupos, recursos com ações e os grupos de cada ação. */
+  obterMatriz(): Observable<MatrizPolitica> {
+    return this.http.get<DetalheDoRetorno<MatrizPolitica>>(`${this.base}/politicas/matriz`).pipe(
+      map((r) => ({
+        grupos: r.data?.grupos ?? [],
+        recursos: (r.data?.recursos ?? []).map((rec) => ({
+          ...rec,
+          acoes: (rec.acoes ?? []).map((a) => ({ ...a, gruposIds: a.gruposIds ?? [] })),
+        })),
+      })),
+    );
+  }
   listarPoliticas(): Observable<Politica[]> {
     return this.listarTodasAsPaginas<Politica>(`${this.base}/politicas`);
   }
